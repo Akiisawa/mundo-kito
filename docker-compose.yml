@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kito}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kito_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-mundo_kito}
+    ports:
+      - "5432:5432"
+    volumes:
+      - kito_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kito} -d ${POSTGRES_DB:-mundo_kito}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-kito}:${POSTGRES_PASSWORD:-kito_dev_password}@postgres:5432/${POSTGRES_DB:-mundo_kito}
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+      PRIVACY_SECRET: ${PRIVACY_SECRET:-defina-um-segredo-forte-antes-de-publicar-em-producao-64-chars}
+      TRUSTED_IP_HEADER: ${TRUSTED_IP_HEADER:-}
+
+volumes:
+  kito_pgdata:

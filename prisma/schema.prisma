@@ -1,0 +1,441 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+model Product {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  name String
+  slug String @unique
+  sku String @unique
+  summary String @default("")
+  description String @default("")
+  priceCents Int? @map("price_cents")
+  promoPriceCents Int? @map("promo_price_cents")
+  availability String @default("inquire")
+  customizable Boolean @default(false)
+  featured Boolean @default(false)
+  demo Boolean @default(false)
+  status String @default("draft")
+  position Int @default(0)
+  dimensions String @default("")
+  weightGrams Int? @map("weight_grams")
+  printMinutes Int? @map("print_minutes")
+  productionTime String @default("") @map("production_time")
+  care String @default("")
+  additionalInfo String @default("") @map("additional_info")
+  seoTitle String @default("") @map("seo_title")
+  seoDescription String @default("") @map("seo_description")
+  createdAt DateTime @default(now()) @db.Timestamptz(3) @map("created_at")
+  updatedAt DateTime @default(now()) @db.Timestamptz(3) @map("updated_at")
+  categories ProductCategory[]
+  variants ProductVariant[]
+  options ProductOption[]
+  images ProductImage[]
+  assets ProductAsset[]
+  tags ProductTag[]
+  materials ProductMaterial[]
+  redirects ProductSlugRedirect[]
+  skuClaim CatalogSku?
+  quotes QuoteRequest[]
+  views ProductView[]
+  conversions ContactConversion[]
+  @@index([status,featured(sort:Desc),position,name],map:"product_listing")
+  @@map("products")
+}
+
+model Category {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  parentId String? @map("parent_id")
+  parent Category? @relation("hierarchy",fields:[parentId],references:[id],onDelete:Restrict)
+  children Category[] @relation("hierarchy")
+  name String
+  slug String @unique
+  description String @default("")
+  image String @default("")
+  color String @default("#A4D52A")
+  position Int @default(0)
+  active Boolean @default(true)
+  featured Boolean @default(false)
+  demo Boolean @default(false)
+  seoTitle String @default("") @map("seo_title")
+  seoDescription String @default("") @map("seo_description")
+  products ProductCategory[]
+  events AnalyticsEvent[]
+  @@index([active,position,name], map:"categories_listing")
+  @@index([parentId],map:"categories_parent")
+  @@map("categories")
+}
+model ProductCategory {
+  productId String @map("product_id")
+  categoryId String @map("category_id")
+  position Int @default(0)
+  product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+  category Category @relation(fields:[categoryId],references:[id],onDelete:Restrict)
+  @@id([productId,categoryId])
+  @@index([categoryId,productId],map:"category_products")
+  @@map("product_categories")
+}
+model ProductSlugRedirect {
+  slug String @id
+  productId String @map("product_id")
+  product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+  @@index([productId],map:"redirects_by_product")
+  @@map("product_slug_redirects")
+}
+model ProductVariant {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  productId String @map("product_id")
+  product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+  name String
+  sku String @unique
+  priceCents Int? @map("price_cents")
+  color String @default("")
+  availability String @default("inquire")
+  dimensions String @default("")
+  position Int @default(0)
+  images ProductImage[]
+  values VariantOptionValue[]
+  skuClaim CatalogSku?
+  @@unique([productId,id])
+  @@index([color,productId],map:"variant_color")
+  @@map("product_variants")
+}
+model CatalogSku {
+  sku String @id
+  productId String? @unique @map("product_id")
+  variantId String? @unique @map("variant_id")
+  product Product? @relation(fields:[productId],references:[id],onDelete:Cascade)
+  variant ProductVariant? @relation(fields:[variantId],references:[id],onDelete:Cascade)
+  @@map("catalog_skus")
+}
+model ProductImage {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  productId String @map("product_id")
+  variantId String? @map("variant_id")
+  url String
+  alt String @default("")
+  position Int @default(0)
+  product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+  variant ProductVariant? @relation(fields:[productId,variantId],references:[productId,id],onDelete:Cascade)
+  @@index([productId,position,id],map:"product_gallery")
+  @@map("product_images")
+}
+model ProductOption {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  productId String @map("product_id")
+  name String
+  product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+  values ProductOptionValue[]
+  @@unique([productId,name])
+  @@map("product_options")
+}
+model ProductOptionValue {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  optionId String @map("option_id")
+  value String
+  option ProductOption @relation(fields:[optionId],references:[id],onDelete:Cascade)
+  variants VariantOptionValue[]
+  @@unique([optionId,value])
+  @@map("product_option_values")
+}
+model VariantOptionValue {
+  variantId String @map("variant_id")
+  optionValueId String @map("option_value_id")
+  variant ProductVariant @relation(fields:[variantId],references:[id],onDelete:Cascade)
+  value ProductOptionValue @relation(fields:[optionValueId],references:[id],onDelete:Cascade)
+  @@id([variantId,optionValueId])
+  @@map("variant_option_values")
+}
+model ProductAsset {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  productId String @map("product_id")
+  product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+  kind String
+  url String
+  @@unique([productId,kind,url])
+  @@map("product_assets")
+}
+model Material {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  name String @unique
+  products ProductMaterial[]
+  @@map("materials")
+}
+model ProductMaterial {
+  productId String @map("product_id")
+  materialId String @map("material_id")
+  product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+  material Material @relation(fields:[materialId],references:[id],onDelete:Restrict)
+  @@id([productId,materialId])
+  @@index([materialId,productId],map:"material_products")
+  @@map("product_materials")
+}
+model Tag {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  name String @unique
+  products ProductTag[]
+  @@map("tags")
+}
+model ProductTag {
+  productId String @map("product_id")
+  tagId String @map("tag_id")
+  product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+  tag Tag @relation(fields:[tagId],references:[id],onDelete:Restrict)
+  @@id([productId,tagId])
+  @@index([tagId,productId],map:"tag_products")
+  @@map("product_tags")
+}
+model KitoMigration {
+  name String @id
+  checksum String
+  appliedAt DateTime @default(now()) @db.Timestamptz @map("applied_at")
+  @@map("kito_migrations")
+}
+model KitoSeed {
+  key String @id
+  @@map("kito_seeds")
+}
+
+model User {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  email String @unique
+  passwordHash String @map("password_hash")
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz @map("created_at")
+  roles UserRole[]
+  sessions Session[]
+  audit AuditLog[]
+  quoteHistory QuoteStatusHistory[]
+  internalNotes InternalNote[]
+  @@map("users")
+}
+model Role {
+  id String @id
+  name String
+  users UserRole[]
+  permissions RolePermission[]
+  @@map("roles")
+}
+model Permission {
+  id String @id
+  name String
+  roles RolePermission[]
+  @@map("permissions")
+}
+model UserRole {
+  userId String @map("user_id")
+  roleId String @map("role_id")
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  role Role @relation(fields:[roleId], references:[id], onDelete:Cascade)
+  @@id([userId,roleId])
+  @@map("user_roles")
+}
+model RolePermission {
+  roleId String @map("role_id")
+  permissionId String @map("permission_id")
+  role Role @relation(fields:[roleId], references:[id], onDelete:Cascade)
+  permission Permission @relation(fields:[permissionId], references:[id], onDelete:Cascade)
+  @@id([roleId,permissionId])
+  @@map("role_permissions")
+}
+model Session {
+  digest String @id
+  userId String @map("user_id")
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  expiresAt DateTime @db.Timestamptz @map("expires_at")
+  @@index([expiresAt],map:"sessions_expiry")
+  @@map("sessions")
+}
+model AdminRateLimit {
+  bucket String @id
+  startedAt DateTime @default(now()) @db.Timestamptz @map("started_at")
+  attempts Int @default(1)
+  @@map("admin_rate_limits")
+}
+model AuditLog {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId String? @map("user_id")
+  user User? @relation(fields:[userId], references:[id], onDelete:SetNull)
+  action String
+  resource String
+  resourceId String? @map("resource_id")
+  createdAt DateTime @db.Timestamptz @default(now()) @map("created_at")
+  @@index([createdAt(sort: Desc)],map:"audit_chronology")
+  @@map("audit_log")
+}
+model CatalogMedia {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  mediaType String @map("media_type")
+  data Bytes
+  createdAt DateTime @db.Timestamptz @default(now()) @map("created_at")
+  @@map("catalog_media")
+}
+
+model FeatureFlag {
+  key String @id
+  enabled Boolean
+  @@map("feature_flags")
+}
+
+model SiteSettings {
+  key String @id
+  value String
+  @@map("site_settings")
+}
+
+model ContentBlock {
+  key String @id
+  title String
+  body String @default("")
+  enabled Boolean @default(true)
+  position Int @default(0)
+  @@map("content_blocks")
+}
+
+model Banner {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  title String
+  body String @default("")
+  imageUrl String @default("") @map("image_url")
+  linkUrl String @default("") @map("link_url")
+  position Int @default(0)
+  enabled Boolean @default(true)
+  @@map("banners")
+}
+
+model FrequentlyAskedQuestion {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  question String
+  answer String
+  position Int @default(0)
+  enabled Boolean @default(true)
+  @@map("frequently_asked_questions")
+}
+
+model CustomerContact {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  name String
+  phone String
+  email String @default("")
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  requests QuoteRequest[]
+  @@map("customer_contacts")
+}
+
+model QuoteRequest {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  submissionKey String @unique @map("submission_key")
+  contactId String @map("contact_id")
+  contact CustomerContact @relation(fields:[contactId],references:[id],onDelete:Cascade)
+  productId String? @map("product_id")
+  product Product? @relation(fields:[productId],references:[id],onDelete:SetNull)
+  variant String @default("")
+  kind String
+  idea String
+  quantity Int
+  dimensions String @default("")
+  color String @default("")
+  purpose String @default("")
+  desiredDate DateTime? @db.Date @map("desired_date")
+  observations String @default("")
+  status String @default("Recebida")
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+  attachments QuoteAttachment[]
+  history QuoteStatusHistory[]
+  notes InternalNote[]
+  @@index([status,createdAt(sort: Desc)],map:"quote_status_recent")
+  @@index([createdAt(sort: Desc)],map:"quote_recent")
+  @@index([contactId],map:"quote_contact")
+  @@map("quote_requests")
+}
+
+model QuoteAttachment {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  quoteId String @map("quote_id")
+  quote QuoteRequest @relation(fields:[quoteId],references:[id],onDelete:Cascade)
+  originalName String @map("original_name")
+  mediaType String @map("media_type")
+  sizeBytes Int @map("size_bytes")
+  content Bytes
+  @@index([quoteId],map:"quote_attachments_parent")
+  @@map("quote_attachments")
+}
+
+model QuoteStatusHistory {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  quoteId String @map("quote_id")
+  quote QuoteRequest @relation(fields:[quoteId],references:[id],onDelete:Cascade)
+  status String
+  userId String? @map("user_id")
+  user User? @relation(fields:[userId],references:[id],onDelete:SetNull)
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  @@index([quoteId,createdAt],map:"quote_history_parent")
+  @@map("quote_status_history")
+}
+
+model InternalNote {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  quoteId String @map("quote_id")
+  quote QuoteRequest @relation(fields:[quoteId],references:[id],onDelete:Cascade)
+  userId String? @map("user_id")
+  user User? @relation(fields:[userId],references:[id],onDelete:SetNull)
+  body String
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  @@index([quoteId,createdAt],map:"quote_notes_parent")
+  @@map("internal_notes")
+}
+
+model RequestLimit {
+  key String @id
+  hits Int @default(1)
+  expiresAt DateTime @db.Timestamptz(6) @map("expires_at")
+  @@index([expiresAt],map:"request_limits_expiry")
+  @@map("request_limits")
+}
+
+model AnalyticsEvent {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  type String
+  dedupKey String @unique @map("dedup_key")
+  categoryId String? @map("category_id")
+  category Category? @relation(fields:[categoryId],references:[id],onDelete:SetNull)
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  productView ProductView?
+  search SearchEvent?
+  conversion ContactConversion?
+  @@index([type,createdAt],map:"analytics_type_time")
+  @@index([createdAt],map:"analytics_expiration")
+  @@map("analytics_events")
+}
+
+model ProductView {
+  eventId String @id @map("event_id")
+  event AnalyticsEvent @relation(fields:[eventId],references:[id],onDelete:Cascade)
+  productId String? @map("product_id")
+  product Product? @relation(fields:[productId],references:[id],onDelete:SetNull)
+  @@index([productId],map:"product_views_product")
+  @@map("product_views")
+}
+
+model SearchEvent {
+  eventId String @id @map("event_id")
+  event AnalyticsEvent @relation(fields:[eventId],references:[id],onDelete:Cascade)
+  resultCount Int @map("result_count")
+  @@map("search_events")
+}
+
+model ContactConversion {
+  eventId String @id @map("event_id")
+  event AnalyticsEvent @relation(fields:[eventId],references:[id],onDelete:Cascade)
+  productId String? @map("product_id")
+  product Product? @relation(fields:[productId],references:[id],onDelete:SetNull)
+  channel String
+  @@map("contact_conversions")
+}
